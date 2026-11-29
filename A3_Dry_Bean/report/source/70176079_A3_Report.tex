@@ -1,0 +1,112 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times,graphicx,booktabs,amsmath,amssymb,hyperref}
+\begin{document}
+\twocolumn[
+\begin{center}
+{\footnotesize THE UNIVERSITY OF LAHORE $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[2pt]
+{\Large\textbf{Task A3: Dry Bean Variety Recognition from Shape Features}}\\[3pt]
+{\small Usama Zafar $|$ Roll No. 70176079 $|$ Section A}\\
+{\footnotesize Repository: \url{https://github.com/Usamzafar328/AI101-ML-Assignment-70176079} $|$ Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\hrule\vspace{4pt}
+]
+
+\section*{1. Introduction}
+Automated optical seed sorting requires classifying harvested dry-bean grains accurately across registered cultivars despite strong class imbalance and morphological overlap. On 13,611 grains across seven dry-bean varieties described by 16 computer-vision shape features, we compared multinomial Logistic Regression, RBF-SVM, Random Forest, and MLP with and without balanced class weighting and PCA reduction. An unweighted RBF-SVM (\textit{C} = 50) achieved 92.65\% test accuracy and 0.9366 macro-F1.
+
+\section*{2. Problem Statement}
+Given \textbf{x} &isin; \textbf{R}<sup>16</sup> (12 dimensional descriptors such as area, perimeter, axis lengths, aspect ratio, eccentricity, convex area, solidity, roundness, compactness, plus 4 shape factors), learn a 7-class classifier \textit{f} : \textbf{x} &rarr; \textit{y} &isin; {Barbunya, Bombay, Cali, Dermason, Horoz, Seker, Sira}. The primary metric is \textbf{macro-F1} due to 6.8:1 class imbalance (Dermason 3,546 vs. Bombay 522) and high geometric redundancy among size features.
+
+\section*{3. Dataset Used}
+We use the UCI Dry Bean Dataset (ID 602; CC BY 4.0) by Koklu and Ozkan (2020) [1], derived from high-resolution camera images of 13,611 dry-bean grains segmented into binary masks. The dataset has 0 missing values and 68 exact duplicate rows (retained to preserve the canonical 13,611 benchmark split, 0 rows removed). ANOVA F-scores identify Area, ConvexArea, EquivDiameter, Perimeter, and MinorAxisLength as the five most discriminative raw descriptors.
+
+\section*{4. Dataset Statistics}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 1: Dataset statistics for Dry Bean Dataset (A3).}
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (after cleaning) & 13,611 (0 removed; 0\% missing) \\
+Features (num / cat / text) & 16 / 0 / 0 \\
+Target classes (7) & Dermason 3,546; Sira 2,636; Seker 2,027; ... \\
+Smallest / largest class & Bombay (522) / Dermason (3,546) \\
+Top 5 ANOVA features & Area, ConvexArea, EquivDiam, Perim, MinorAx \\
+Train / val / test (70/15/15) & 9,527 / 2,042 / 2,042 (SEED = 42) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/a3_eda_classes_box_pca.png}
+\caption{Figure 1: Class counts (left), Area boxplot (middle), and 2-D PCA projection coloured by variety (right).}
+\end{figure}
+
+\section*{5. Methodology}
+\subsection*{5.1 Learning Setting}
+Supervised 7-class classification comparing Multinomial Logistic Regression, RBF-kernel SVM, Random Forest, and a two-layer MLP neural network. Standardisation (<code>StandardScaler</code>) is applied before linear, SVM, MLP, and PCA models. We explicitly test <code>class\_weight=None</code> vs. <code>class\_weight='balanced'</code> across Logistic Regression, SVM, and Random Forest.
+\subsection*{5.2 Data Split Approach}
+We perform a stratified 70/15/15 train/validation/test split (<code>random\_state=42</code>: 9,527 / 2,042 / 2,042). Both <code>StandardScaler</code> and <code>PCA</code> are fitted strictly on the 9,527 training samples; hyperparameters are selected on the validation set, and the test set is touched once.
+\subsection*{5.3 Parameter Settings}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 2: Validation-tuned hyperparameters (A3).}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Search space} & \textbf{Selected (Val F1)} \\
+\midrule
+LogReg (None/Bal) & C &isin; {0.1, 1, 10, 50} & C=10 (0.938) / C=50 (0.936) \\
+SVM-RBF (None/Bal) & C &isin; {1,10,50}, &gamma; &isin; {scale,.05} & C=50 (0.943) / C=10 (0.941) \\
+RandForest (None/Bal) & n &isin; {150,300}, d &isin; {15,None} & n=150,d=None / n=150,d=15 \\
+MLP & h &isin; {(64,32),(128,64)}, &alpha; &isin; {1e-4,1e-2} & (64,32), &alpha;=1e-4 (0.941) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{6. Results and Analysis}
+\subsection*{6.1 Results}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 3: Test-set results (N=2,042) and PCA dimensionality study.}
+\begin{tabular}{llll}
+\toprule
+\textbf{Model} & \textbf{Acc} & \textbf{Macro-F1} & \textbf{Weighted-F1} \\
+\midrule
+LogReg (cw=None / bal) & 0.9177 / 0.9128 & 0.9298 / 0.9276 & 0.9179 / 0.9132 \\
+RandForest (cw=None / bal) & 0.9192 / 0.9148 & 0.9307 / 0.9276 & 0.9191 / 0.9148 \\
+MLP (64, 32) & 0.9207 & 0.9319 & 0.9206 \\
+SVM-RBF (cw=balanced) & 0.9236 & 0.9353 & 0.9238 \\
+\textbf{SVM-RBF (cw=None)} & \textbf{0.9265} & \textbf{0.9366} & \textbf{0.9265} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/a3_cm_and_pca_k.png}
+\caption{Figure 2: SVM-RBF 7x7 confusion matrix (left) and Macro-F1 vs. PCA components k (right).}
+\end{figure}
+
+\subsection*{6.2 Analysis}
+\textbf{Confused Varieties &amp; Per-Class Behaviour:} Unweighted RBF-SVM achieves 0.9366 macro-F1 (Bombay: 1.0000 F1, Horoz: 0.9621, Seker: 0.9505, Cali: 0.9312, Dermason: 0.9229, Barbunya: 0.9133, Sira: 0.8763). As seen in Fig. 2 (left) and the 2-D PCA plot (Fig. 1 right), the dominant confusion is \textbf{Sira vs. Dermason} (and Barbunya vs. Cali), because Sira and Dermason share nearly identical medium-small area and aspect-ratio distributions, whereas giant Bombay grains are completely isolated.
+
+\textbf{Effect of Class Weighting:} Setting <code>class\_weight='balanced'</code> did \textit{not} improve macro-F1 here (LogReg 0.9298&rarr;0.9276, accuracy 0.9177&rarr;0.9128; SVM 0.9366&rarr;0.9353, accuracy 0.9265&rarr;0.9236; RF 0.9307&rarr;0.9276). Because the smallest class (Bombay) is already 100\% linearly separable, inverse-frequency weights merely over-penalise errors on mid-sized classes (Barbunya/Cali), creating extra boundary spillover against Sira/Dermason.
+
+\textbf{PCA Dimensionality Study:} Training RBF-SVM on \textit{k} = 2, 4, 8, 16 PCs yields Macro-F1 = 0.8759 (81.9\% variance), 0.9018 (95.1\%), \textbf{0.9366} (99.93\%), and 0.9366 (100\%). Thus, \textbf{\textit{k} = 8} components suffice to retain 100\% (&ge;98\% threshold = 0.9179) of full-feature Macro-F1 (while \textit{k}=4 reaches 96.3\%). Limitation: 68 duplicate rows remain across splits.
+
+\section*{7. Conclusion}
+An unweighted RBF-SVM reached 0.9366 macro-F1 on 16 dry-bean shape features, and PCA showed that 8 components capture 99.93\% of variance with zero loss in F1. Balanced class weighting hurt both accuracy and macro-F1 because minority Bombay beans are already separable. Next, we would deduplicate before splitting.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity coding assistant) for Jupyter notebook boilerplate, scikit-learn pipeline structuring, plotting scripts, and LaTeX/PDF report formatting. I verified this content by executing every notebook cell top-to-bottom on Python 3.13, inspecting all printed metrics and figures, and cross-checking every table entry against the saved notebook outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\section*{References}
+\begin{enumerate}
+\item [1] M. Koklu and I. A. Ozkan, "Multiclass classification of dry beans using computer vision and machine learning techniques," \textit{Comput. Electron. Agric.}, vol. 174, 105507, 2020. UCI ID 602.
+\item [2] F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825–2830, 2011.
+\end{enumerate}
+\end{document}
