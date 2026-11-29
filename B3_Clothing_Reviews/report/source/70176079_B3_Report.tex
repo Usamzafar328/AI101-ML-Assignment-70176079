@@ -1,0 +1,110 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times,graphicx,booktabs,amsmath,amssymb,hyperref}
+\begin{document}
+\twocolumn[
+\begin{center}
+{\footnotesize THE UNIVERSITY OF LAHORE $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[2pt]
+{\Large\textbf{Task B3: Predicting Star Ratings of E-Commerce Clothing Reviews}}\\[3pt]
+{\small Usama Zafar $|$ Roll No. 70176079 $|$ Section A}\\
+{\footnotesize Repository: \url{https://github.com/Usamzafar328/AI101-ML-Assignment-70176079} $|$ Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\hrule\vspace{4pt}
+]
+
+\section*{1. Introduction}
+Predicting ordinal customer star ratings from unstructured review text and product metadata supports automated triage of dissatisfied buyers and product quality monitoring. Across 22,641 cleaned women's clothing reviews (excluding the leaky <code>Recommended IND</code> column), class-balanced LightGBM achieved 0.4888 5-class macro-F1 and 0.4289 ordinal MAE, while re-framing to 3-class sentiment raised accuracy to 81.60\% and macro-F1 to 0.6373.
+
+\section*{2. Problem Statement}
+Given merged review title/text plus numeric/categorical metadata (<code>Age</code>, <code>log(1+Positive Feedback Count)</code>, review length, <code>Division</code>, <code>Department</code>, <code>Class</code>), predict ordinal rating \textit{y} &isin; {1, 2, 3, 4, 5}. Primary metric is \textbf{macro-F1} (alongside ordinal MAE) due to heavy skew toward 5 stars (55.4\%). \textbf{Leakage rule:} <code>Recommended IND</code> is strictly dropped because customers submit it concurrently with the star rating.
+
+\section*{3. Dataset Used}
+We use Women's E-Commerce Clothing Reviews (Kaggle/Hugging Face CC0) [1], containing 23,486 raw reviews across 10 columns. Dropping 845 rows with empty <code>Review Text</code> yields 22,641 usable reviews (1★: 821, 2★: 1,549, 3★: 2,823, 4★: 4,908, 5★: 12,540). Reviews average 60.6 words for 5★ versus 67.6 words for 3★ (mixed opinions), and Trend department has the lowest mean rating (3.839).
+
+\section*{4. Dataset Statistics}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 1: Dataset statistics for Women's Clothing Reviews (B3).}
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (after cleaning) & 22,641 (845 empty-text rows removed) \\
+Features (num / cat / text) & 3 numeric / 3 cat / 20k TF-IDF \\
+Target classes (1–5) & 1:821 | 2:1,549 | 3:2,823 | 4:4,908 | 5:12,540 \\
+Reviewer age & Mean ~39–43 yrs (range 18–99) \\
+TF-IDF vocabulary size & 20,000 uni/bi-grams (train split only) \\
+Train / val / test (70/15/15) & 15,848 / 3,396 / 3,397 (SEED = 42) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/b3_eda.png}
+\caption{Figure 1: Rating skew (left), review length by rating (middle), and reviewer age distribution (right).}
+\end{figure}
+
+\section*{5. Methodology}
+\subsection*{5.1 Learning Setting}
+Supervised 5-class ordinal classification comparing Multinomial Logistic Regression, LinearSVC, and LightGBM with <code>class\_weight=None</code> versus <code>'balanced'</code>, plus a 3-class sentiment re-framing (1–2 Negative, 3 Neutral, 4–5 Positive). A <code>ColumnTransformer</code> merges 3 scaled numerics, one-hot categories (35 dims), and 20,000 sublinear TF-IDF features (total 20,035 dims).
+\subsection*{5.2 Data Split Approach}
+Stratified 70/15/15 split (<code>SEED=42</code>: 15,848 / 3,396 / 3,397). All transformers fit on training data only; <code>Recommended IND</code> was dropped prior to feature extraction; hyperparameters are tuned on validation macro-F1.
+\subsection*{5.3 Parameter Settings}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 2: Model settings and validation-tuned parameters (B3).}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Search space} & \textbf{Selected} \\
+\midrule
+LogReg (None/Bal) & C &isin; {0.5, 1, 2, 5} & C = 5.0 / C = 2.0 \\
+LinearSVC (None/Bal) & C &isin; {0.1, 0.5, 1.0} & C = 1.0 / C = 0.1 \\
+LightGBM (None/Bal) & leaves=31, lr=0.1, col=0.25 & leaves=31, lr=0.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{6. Results and Analysis}
+\subsection*{6.1 Results}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 3: Test-set 5-class results (N=3,397), ablation, and 3-class re-framing.}
+\begin{tabular}{lllll}
+\toprule
+\textbf{Model / Setting} & \textbf{Acc} & \textbf{Macro-F1} & \textbf{W-F1} & \textbf{MAE} \\
+\midrule
+LinearSVC (cw=None / Bal) & 0.647 / \textbf{0.656} & 0.4335 / 0.4828 & 0.626 / 0.646 & 0.450 / 0.430 \\
+LogReg (cw=None / Bal) & 0.651 / 0.640 & 0.4490 / 0.4874 & 0.632 / \textbf{0.648} & 0.435 / 0.440 \\
+LightGBM (cw=None) & 0.6494 & 0.4371 & 0.6235 & 0.4460 \\
+\textbf{LightGBM (cw=balanced)} & 0.6435 & \textbf{0.4888} & 0.6463 & \textbf{0.4289} \\
+\textit{Abl: Structured / Text} & 0.253 / 0.633 & 0.1994 / 0.4802 & 0.292 / 0.636 & 1.551 / 0.444 \\
+\textit{3-Class LightGBM (Bal)} & \textbf{0.8160} & \textbf{0.6373} & \textbf{0.8253} & - \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/b3_confusion_matrices.png}
+\caption{Figure 2: LightGBM (balanced) 5x5 confusion matrix (left) and 3-class confusion matrix (right).}
+\end{figure}
+
+\subsection*{6.2 Analysis}
+\textbf{Class Weighting &amp; Adjacent Confusion:} Balanced class weights boosted Macro-F1 by +0.038 to +0.052 across all models (LightGBM 0.4371&rarr;0.4888) with minimal accuracy change (0.6494&rarr;0.6435). As shown in Fig. 2 (left), errors cluster heavily between adjacent ratings—especially \textbf{4 vs. 5} and \textbf{2 vs. 3} (per-class F1: 1★=0.4231, 2★=0.3128, 3★=0.4204, 4★=0.4629, 5★=0.8249). This is largely \textit{label ambiguity} rather than modelling failure: customers write glowing prose for both 4 and 5 stars.
+
+\textbf{Ablation &amp; 3-Class Business Value:} Structured metadata alone scores only 0.1994 macro-F1 (MAE 1.5505), whereas adding it to text nudges LightGBM macro-F1 from 0.4802 to 0.4888 and lowers MAE from 0.4439 to 0.4289. Re-framing into Negative/Neutral/Positive boosts accuracy to 81.60\% and macro-F1 to 0.6373 (Positive F1=0.9255), making it far more actionable for e-commerce triage. Sample misclassifications: #1 (True 4, Pred 5: \textit{"love this dress! The large is perfect"}—pure praise with a 4★ score); #2 (True 2, Pred 3: \textit{"Too sheer... great style and beautiful light fabric, but you can see right thru it"}—mixed praise/flaw); #3 (True 4, Pred 5: \textit{"Classic and elegant"}).
+
+\section*{7. Conclusion}
+Class-balanced LightGBM achieved 0.4888 5-class macro-F1 and 0.4289 ordinal MAE, while 3-class re-framing improved macro-F1 to 0.6373 (81.60\% accuracy). Adjacent 4-vs-5 confusion reflects genuine reviewer label noise. Next, we would apply ordinal regression loss or fine-tune DeBERTa.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity coding assistant) for Jupyter notebook boilerplate, ColumnTransformer/pipeline scaffolding, plotting scripts, and LaTeX/PDF report formatting. I verified this content by executing every notebook cell top-to-bottom on Python 3.13, inspecting all printed metrics and figures, and cross-checking every table entry against the saved notebook outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\section*{References}
+\begin{enumerate}
+\item [1] N. Brooks, "Women's E-Commerce Clothing Reviews," Kaggle, 2018. (Mirror: abayuu/Womens\_Clothing\_E-Commerce\_Reviews).
+\item [2] F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825–2830, 2011.
+\end{enumerate}
+\end{document}
