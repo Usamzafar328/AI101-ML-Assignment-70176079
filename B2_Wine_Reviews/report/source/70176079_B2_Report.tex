@@ -1,0 +1,111 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times,graphicx,booktabs,amsmath,amssymb,hyperref}
+\begin{document}
+\twocolumn[
+\begin{center}
+{\footnotesize THE UNIVERSITY OF LAHORE $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[2pt]
+{\Large\textbf{Task B2: Predicting Wine Critic Scores from Tasting Notes and Metadata}}\\[3pt]
+{\small Usama Zafar $|$ Roll No. 70176079 $|$ Section A}\\
+{\footnotesize Repository: \url{https://github.com/Usamzafar328/AI101-ML-Assignment-70176079} $|$ Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\hrule\vspace{4pt}
+]
+
+\section*{1. Introduction}
+Predicting WineEnthusiast critic scores from sommelier tasting notes and bottle metadata reveals how price, provenance, and sensory vocabulary drive perceived quality. After removing 9,983 exact duplicate reviews from 129,971 raw records to prevent train–test leakage, we compared a mean baseline, Ridge regression, SGDRegressor, and LightGBM across metadata-only, text-only, and combined ablations. Combined Ridge regression (\textit{&alpha;} = 1.0) achieved a test MAE of 1.1569 points, RMSE of 1.4729, and \textit{R}<sup>2</sup> = 0.7708—nearly halving metadata-only error.
+
+\section*{2. Problem Statement}
+Given mixed input \textbf{x} = (<code>log(1+price)</code>, missing-price indicator, top categorical metadata <code>country/province/variety/winery/taster</code>, and tasting note text), learn \textit{f} : \textbf{x} &rarr; \textit{y} &isin; [80, 100] predicting critic <code>points</code>. Success is measured by test MAE, RMSE, and \textit{R}<sup>2</sup>. Key constraints include 7.0\% missing prices, 9,983 duplicate rows requiring pre-split de-duplication, and regression-to-the-mean at score extremes.
+
+\section*{3. Dataset Used}
+We use the WineEnthusiast Wine Reviews dataset (<code>winemag-data-130k-v2</code>; Kaggle/Hugging Face CC BY-NC-SA 4.0) [1], containing 129,971 reviews across 13 columns. Dropping 9,983 exact duplicates on (<code>description</code>, <code>title</code>) prior to splitting yields 119,988 unique reviews (80–100 points, mean 88.44&plusmn;3.09). Points correlate strongly with <code>log(1+price)</code> (\textit{r} = 0.6169) and tasting-note word count (\textit{r} = 0.5218). Top countries are US (50,457), France (20,353), and Italy (17,940).
+
+\section*{4. Dataset Statistics}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 1: Dataset statistics for Wine Reviews (B2).}
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (after cleaning) & 119,988 (9,983 duplicates removed) \\
+Features (num / cat / text) & 1+miss\_ind / 5 cat (max 40) / 15k TF-IDF \\
+Target range &amp; mean&plusmn;sd & 80 – 100 pts (88.44 &plusmn; 3.09) \\
+Missing values (\%) & price: 7.00\% | taster: 20.77\% | country: 0.05\% \\
+TF-IDF vocabulary size & 15,000 word uni/bi-grams (train only) \\
+Train / val / test (80/10/10) & 95,990 / 11,999 / 11,999 (SEED = 42) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/b2_eda.png}
+\caption{Figure 1: Points histogram (left), log-price distribution (middle), and note length vs. points (right).}
+\end{figure}
+
+\section*{5. Methodology}
+\subsection*{5.1 Learning Setting}
+Supervised regression comparing a Mean Baseline, Ridge Regression, SGDRegressor, and LightGBM across three feature ablations: \textit{metadata-only}, \textit{text-only}, and \textit{combined} (15,182 dims). A <code>ColumnTransformer</code> imputes <code>log(1+price)</code> with training median plus a missingness flag, one-hot encodes top-40 categories per column, and extracts sublinear TF-IDF uni/bi-grams.
+\subsection*{5.2 Data Split Approach}
+After de-duplicating, we apply an 80/10/10 split (<code>SEED=42</code>: 95,990 / 11,999 / 11,999). All imputers, encoders, and TF-IDF vocabularies fit strictly on training data; hyperparameters are tuned on validation RMSE, and the test set is evaluated once.
+\subsection*{5.3 Parameter Settings}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 2: Validation-tuned parameters (B2).}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Search space} & \textbf{Selected (Comb.)} \\
+\midrule
+Mean Baseline & Training mean & Constant = 88.44 \\
+Ridge & &alpha; &isin; {1.0, 3.0, 10.0, 30.0} & &alpha; = 1.0 \\
+SGDRegressor & &alpha; &isin; {1e-5, 1e-4, 1e-3} & &alpha; = 1e-5 \\
+LightGBM & n=150, leaves=31, col=0.15 & lr = 0.1, max\_bin = 63 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{6. Results and Analysis}
+\subsection*{6.1 Results}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 3: Test-set results (N=11,999) for all models and ablations.}
+\begin{tabular}{llll}
+\toprule
+\textbf{Model (Ablation)} & \textbf{MAE} & \textbf{RMSE} & \textbf{R2} \\
+\midrule
+Mean Baseline & 2.5200 & 3.0764 & 0.0000 \\
+Ridge / SGD / LGBM (Meta) & 1.82 / 1.98 / 1.80 & 2.31 / 2.57 / 2.27 & 0.44 / 0.30 / 0.45 \\
+Ridge / SGD / LGBM (Text) & 1.31 / 3.59 / 1.44 & 1.66 / 4.54 / 1.81 & 0.71 / -1.18 / 0.65 \\
+SGDRegressor (Combined) & 1.6386 & 2.1393 & 0.5164 \\
+LightGBM (Combined) & 1.2410 & 1.5769 & 0.7373 \\
+\textbf{Ridge (Combined)} & \textbf{1.1569} & \textbf{1.4729} & \textbf{0.7708} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/b2_residuals_and_bands.png}
+\caption{Figure 2: Ridge (combined) residual scatter (left) and test MAE across critic points bands (right).}
+\end{figure}
+
+\subsection*{6.2 Analysis}
+\textbf{Tasting Note Value &amp; Winning Model:} Metadata alone caps at \textit{R}<sup>2</sup> = 0.4542 (LightGBM RMSE 2.2728), whereas tasting-note TF-IDF alone jumps to \textit{R}<sup>2</sup> = 0.7092 (Ridge RMSE 1.6588). Combining both reaches \textbf{\textit{R}<sup>2</sup> = 0.7708} (MAE 1.1569, RMSE 1.4729), beating LightGBM (1.5769) because 15,000-dim sparse n-grams interact additively with price and origin. Top positive Ridge terms are \textit{gorgeous} (+7.93), \textit{beautiful} (+7.36), \textit{superb} (+7.33), and \textit{complex} (+6.58); top negative terms are \textit{lacks} (&minus;6.12), \textit{odd} (&minus;5.18), \textit{sour} (&minus;4.78), and \textit{volatile} (&minus;4.55).
+
+\textbf{Extremes &amp; Leakage Analysis:} MAE by true points band (Fig. 2 right) is lowest in the central 85–89 band (1.023, mean pred 87.42 vs. 87.12) and worst at extremes: 80–84 (1.443, over-predicted 84.30 vs. 83.15) and 95–100 (\textbf{1.735}, under-predicted 94.14 vs. 95.58). This illustrates \textit{regression to the mean} under squared-error loss on sparse rare extremes. Without de-duplication, \textbf{1,603 test descriptions appear verbatim in train}, artificially lowering Ridge RMSE from 1.4729 to 1.4599 via memorisation. Limitation: 20.8\% missing taster names and linear price scaling.
+
+\section*{7. Conclusion}
+Combined Ridge regression (\textit{&alpha;} = 1.0) achieved 1.1569 MAE and \textit{R}<sup>2</sup> = 0.7708 on 119,988 de-duplicated wine reviews, demonstrating that tasting notes contribute far more predictive signal than bottle price and origin alone. Extremes suffer from regression to the mean. Next, we would use quantile/Huber loss or fine-tune a pretrained language model.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity coding assistant) for Jupyter notebook boilerplate, ColumnTransformer/pipeline scaffolding, plotting scripts, and LaTeX/PDF report formatting. I verified this content by executing every notebook cell top-to-bottom on Python 3.13, inspecting all printed metrics and figures, and cross-checking every table entry against the saved notebook outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\section*{References}
+\begin{enumerate}
+\item [1] Z. Thoutt, "Wine Reviews (130k WineEnthusiast reviews)," Kaggle, 2017. (Mirror: spawn99/wine-reviews).
+\item [2] F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825–2830, 2011.
+\end{enumerate}
+\end{document}
