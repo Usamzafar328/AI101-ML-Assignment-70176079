@@ -1,0 +1,111 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times,graphicx,booktabs,amsmath,amssymb,hyperref}
+\begin{document}
+\twocolumn[
+\begin{center}
+{\footnotesize THE UNIVERSITY OF LAHORE $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[2pt]
+{\Large\textbf{Task A1: Breast Cancer Diagnosis from Cell-Nucleus Measurements}}\\[3pt]
+{\small Usama Zafar $|$ Roll No. 70176079 $|$ Section A}\\
+{\footnotesize Repository: \url{https://github.com/Usamzafar328/AI101-ML-Assignment-70176079} $|$ Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\hrule\vspace{4pt}
+]
+
+\section*{1. Introduction}
+Early, reliable screening of fine-needle aspirate (FNA) breast biopsies reduces diagnostic delay and prevents missed malignancies, which carry severe clinical consequences for patients and oncologists. Using 30 geometric and texture descriptors of cell nuclei from 569 FNA samples, we trained and tuned four leakage-free classification pipelines under 5-fold stratified cross-validation. A regularised MLP and an RBF-kernel SVM both achieved 98.25\% accuracy, 0.9756 malignant F1, and 95.24\% malignant recall (ROC-AUC 0.9964 for MLP vs. 0.9960 for Logistic Regression) on the held-out test set.
+
+\section*{2. Problem Statement}
+Given \textbf{x} &isin; \textbf{R}<sup>30</sup> representing the mean, standard error, and worst values of ten nucleus properties (radius, texture, perimeter, area, smoothness, compactness, concavity, concave points, symmetry, fractal dimension), learn a binary classifier \textit{f} : \textbf{x} &rarr; \textit{y} &isin; {0, 1}, where \textit{y} = 1 denotes \textit{malignant} (positive screening class) and \textit{y} = 0 denotes \textit{benign}. Success is governed by malignant recall, malignant F1, and ROC-AUC because false negatives (missed cancers) are far costlier than false positives (follow-up biopsies), and moderate class imbalance (37.3\% malignant) makes accuracy alone insufficient.
+
+\section*{3. Dataset Used}
+We use the Breast Cancer Wisconsin (Diagnostic) dataset from the UCI ML Repository (ID 17; CC BY 4.0) [1], loaded via <code>scikit-learn</code> [2]. Features were extracted from digitised FNA images by fitting active contours to cell nuclei. Scikit-learn encodes malignant as 0 and benign as 1, so we remapped \textit{y} = (target == 0) so malignant is positive. Inspection confirmed 0 missing values and 0 duplicate rows across all 569 samples, so zero rows were removed during cleaning.
+
+\section*{4. Dataset Statistics}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 1: Dataset statistics for Breast Cancer Wisconsin (A1).}
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (after cleaning) & 569 (0 removed) \\
+Features (num / cat / text) & 30 / 0 / 0 \\
+Target classes & Malignant (1): 212 | Benign (0): 357 \\
+Class balance (pos \%) & 37.26\% malignant / 62.74\% benign \\
+Missing values (\%) & 0.00\% \\
+Train / test split & 455 (170 malig.) / 114 (42 malig.) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/a1_eda_class_and_corr.png}
+\caption{Figure 1: Class balance (left) and correlation heatmap of the 10 mean nucleus features (right).}
+\end{figure}
+
+\section*{5. Methodology}
+\subsection*{5.1 Learning Setting}
+Supervised binary classification comparing four model families: L2-regularised Logistic Regression (interpretable linear baseline), RBF-kernel SVM (smooth non-linear decision boundary in high-dimensional space), Random Forest (non-linear axis-aligned ensemble), and an MLP neural network. Standardisation (<code>StandardScaler</code>) is placed inside each model <code>Pipeline</code> (tree models excepted).
+\subsection*{5.2 Data Split Approach}
+We apply a stratified 80/20 train/test split (<code>random\_state=42</code>; 455 train, 114 test). All scaling and 5-fold stratified cross-validation (<code>StratifiedKFold(5)</code>) grid searches run exclusively on the 455 training samples, preventing any distribution leakage from the test set.
+\subsection*{5.3 Parameter Settings}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 2: Hyperparameter search space and CV-selected values (A1).}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Search space} & \textbf{Selected} \\
+\midrule
+LogReg & C &isin; {0.01, 0.1, 1, 10, 100} & C = 1.0 \\
+SVM (RBF) & C &isin; {0.1..50}, &gamma; &isin; {scale, 0.01, 1e-3} & C = 10, &gamma; = 0.01 \\
+Rand. Forest & n\_est &isin; {100, 300}, depth &isin; {None, 5, 10} & n=100, d=10, leaf=1 \\
+MLP & hidden &isin; {(64,), (64,32)}, &alpha; &isin; {0.01..1} & (64,), &alpha; = 1.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{6. Results and Analysis}
+\subsection*{6.1 Results}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 3: Test-set results (N=114, 42 malignant) and 5-fold CV AUC.}
+\begin{tabular}{lllllll}
+\toprule
+\textbf{Model} & \textbf{CV AUC} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{AUC} \\
+\midrule
+LogReg & 0.9958&plusmn;0.0047 & 0.9649 & 0.9750 & 0.9286 & 0.9512 & 0.9960 \\
+SVM (RBF) & 0.9954&plusmn;0.0053 & \textbf{0.9825} & \textbf{1.0000} & \textbf{0.9524} & \textbf{0.9756} & 0.9960 \\
+Rand. Forest & 0.9890&plusmn;0.0068 & 0.9737 & \textbf{1.0000} & 0.9286 & 0.9630 & 0.9929 \\
+\textbf{MLP} & \textbf{0.9957&plusmn;0.0046} & \textbf{0.9825} & \textbf{1.0000} & \textbf{0.9524} & \textbf{0.9756} & \textbf{0.9964} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/a1_roc_and_cm.png}
+\caption{Figure 2: Test ROC curves (left), MLP confusion matrix (middle), and threshold study (right).}
+\end{figure}
+
+\subsection*{6.2 Analysis}
+\textbf{Best Model &amp; Why Accuracy Misleads:} The regularised MLP (&alpha;=1.0) and RBF-SVM tie on test accuracy (0.9825), precision (1.0000), recall (0.9524), and F1 (0.9756), with MLP edging ahead on ROC-AUC (0.9964 vs. 0.9960). Accuracy alone is misleading because a trivial majority-class predictor gets 62.74\% accuracy with 0\% cancer detection, and accuracy weights a false positive equally with a potentially fatal false negative.
+
+\textbf{Threshold Study:} At the default threshold (0.50), MLP already satisfies Recall &ge; 0.95 (0.9524, 40/42 detected, 2 FN, 0 FP, Precision = 1.0000; threshold can be tuned up to 0.57 without losing recall). In general, lowering the decision threshold monotonically decreases false negatives (higher sensitivity) while increasing false positives (lower precision), as shown in Fig. 2 (right).
+
+\textbf{Feature Importance &amp; Multicollinearity:} Twenty-one feature pairs have |\textit{r}| &ge; 0.90 (e.g., <code>mean radius</code> vs. <code>mean perimeter</code>, \textit{r} = 0.9979). Top predictors are <code>worst texture</code> (|coef|=1.4341) and <code>radius error</code> (1.2333) for LogReg, and <code>worst area</code> (0.1514) and <code>worst concave points</code> (0.1265) for Random Forest. Dropping 10 redundant features (|\textit{r}| &ge; 0.90 on train, leaving 20) improved LogReg F1 (0.9512&rarr;0.9630), left SVM unchanged (0.9756), and hurt Random Forest (0.9630&rarr;0.9136) due to fewer informative split candidates. Limitation: single 114-sample test split.
+
+\section*{7. Conclusion}
+Regularised MLP and RBF-SVM achieved 98.25\% accuracy and 95.24\% malignant recall with zero false positives on Wisconsin FNA nuclei. Removing collinear features stabilised linear weights but degraded Random Forest recall. Next, we would apply nested cross-validation and Platt/isotonic probability calibration.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity coding assistant) for Jupyter notebook boilerplate, scikit-learn pipeline structuring, plotting scripts, and LaTeX/PDF report formatting. I verified this content by executing every notebook cell top-to-bottom on Python 3.13, inspecting all printed metrics and figures, and cross-checking every table entry against the saved notebook outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\section*{References}
+\begin{enumerate}
+\item [1] W. Wolberg, O. Mangasarian, N. Street, and W. Street, "Breast Cancer Wisconsin (Diagnostic)," UCI ML Repository, 1995. DOI: 10.24432/C5DW2B.
+\item [2] F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825–2830, 2011.
+\end{enumerate}
+\end{document}
