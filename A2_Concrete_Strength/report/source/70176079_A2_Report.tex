@@ -1,0 +1,115 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times,graphicx,booktabs,amsmath,amssymb,hyperref}
+\begin{document}
+\twocolumn[
+\begin{center}
+{\footnotesize THE UNIVERSITY OF LAHORE $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[2pt]
+{\Large\textbf{Task A2: Predicting Concrete Compressive Strength}}\\[3pt]
+{\small Usama Zafar $|$ Roll No. 70176079 $|$ Section A}\\
+{\footnotesize Repository: \url{https://github.com/Usamzafar328/AI101-ML-Assignment-70176079} $|$ Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\hrule\vspace{4pt}
+]
+
+\section*{1. Introduction}
+Standard laboratory curing tests for concrete compressive strength require up to 28 days, delaying structural quality control and mix-design iteration in civil engineering. Using 1,030 concrete mixes with 8 numerical ingredients and curing age, we evaluated linear, polynomial, tree-boosting, and neural regressors before and after adding domain-engineered features. Gradient Boosting with engineered features achieved a test RMSE of 4.2508 MPa (\textit{R}<sup>2</sup> = 0.9299), 56.6\% lower than the raw linear baseline (9.7965 MPa).
+
+\section*{2. Problem Statement}
+Given \textbf{x} &isin; \textbf{R}<sup>8</sup> (cement, blast-furnace slag, fly ash, water, superplasticiser, coarse aggregate, fine aggregate in kg/m<sup>3</sup>, plus age in days), learn a supervised regressor \textit{f} : \textbf{x} &rarr; \textit{y} &isin; \textbf{R}<sub>&gt;0</sub> predicting 28-day-equivalent compressive strength in MPa. Success is measured by test RMSE, MAE, and \textit{R}<sup>2</sup>, subject to strong non-linearity (logarithmic strength gain with age) and right-skewed age (skew = 3.269).
+
+\section*{3. Dataset Used}
+We use the Concrete Compressive Strength dataset from the UCI ML Repository (ID 165; CC BY 4.0) [1], originally compiled by Yeh (1998) across 17 laboratory studies. Features comprise seven binder/aggregate mass inputs and curing age (1–365 days), with target strength spanning 2.33–82.60 MPa. There are 0 missing values and 25 exact duplicate mix-age rows; all 1,030 rows were retained (0 removed) to match the standard benchmark, with duplicates noted as a minor evaluation caveat.
+
+\section*{4. Dataset Statistics}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 1: Dataset statistics for Concrete Compressive Strength (A2).}
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (after cleaning) & 1,030 (0 removed; 0\% missing) \\
+Features (raw / engineered) & 8 numeric / 10 numeric \\
+Target range (MPa) & 2.33 – 82.60 MPa \\
+Target mean &plusmn; sd & 35.82 &plusmn; 16.71 MPa \\
+Age skewness / target corr. & skew = 3.269 / r(log age) stronger \\
+Train / test split (80/20) & 824 / 206 (SEED = 42) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/a2_eda_distributions_scatter.png}
+\caption{Figure 1: Age histogram (left), non-linear strength vs. age (middle), and strength vs. water/cement ratio (right).}
+\end{figure}
+
+\section*{5. Methodology}
+\subsection*{5.1 Learning Setting}
+Supervised regression comparing Linear Regression (baseline), Polynomial + Ridge Regression, Gradient Boosting Regressor, and MLPRegressor. We engineered two per-sample domain features: <code>water/cement ratio</code> and <code>log(age)</code>, testing all four models with and without them. Scaling is performed inside each linear/neural <code>Pipeline</code>.
+\subsection*{5.2 Data Split Approach}
+We use an 80/20 train/test split (<code>random\_state=42</code>; 824 train, 206 test) and 5-fold cross-validation (<code>KFold(5, shuffle=True)</code>) strictly on the 824 training samples for tuning. Both engineered features are deterministic row-wise transforms, preventing any cross-sample leakage.
+\subsection*{5.3 Parameter Settings}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 2: Hyperparameter search space and CV-selected values (A2, Engineered).}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Search space} & \textbf{Selected} \\
+\midrule
+Linear Reg. & None (OLS) & Default \\
+Poly + Ridge & deg &isin; {2, 3}, &alpha; &isin; {0.1..50} & deg = 3, &alpha; = 10.0 \\
+Grad. Boost & n &isin; {150, 300}, d &isin; {3,4,5}, lr &isin; {.05,.1} & n=300, d=4, lr=0.1 \\
+MLP Reg. & hidden &isin; {(64,32),(128,64)}, &alpha; &isin; {.001..0.1} & (128,64), &alpha; = 0.01 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{6. Results and Analysis}
+\subsection*{6.1 Results}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 3: Test-set results (N=206) comparing Raw (8) vs. Engineered (10) features.}
+\begin{tabular}{lllll}
+\toprule
+\textbf{Model (Feats)} & \textbf{CV RMSE} & \textbf{MAE} & \textbf{RMSE} & \textbf{R2} \\
+\midrule
+Linear (Raw) & 10.63&plusmn;0.48 & 7.7456 & 9.7965 & 0.6276 \\
+Linear (Eng.) & 7.06&plusmn;0.53 & 5.2949 & 6.5623 & 0.8329 \\
+Poly+Ridge (Raw) & 6.22&plusmn;0.51 & 4.9297 & 7.0935 & 0.8047 \\
+Poly+Ridge (Eng.) & 4.86&plusmn;0.52 & 4.0745 & 5.7762 & 0.8705 \\
+MLP (Raw) & 5.70&plusmn;0.67 & 4.1730 & 5.7443 & 0.8719 \\
+MLP (Eng.) & 5.16&plusmn;0.43 & 3.7194 & 5.3143 & 0.8904 \\
+GBR (Raw) & 4.83&plusmn;0.53 & 2.9100 & 4.4353 & 0.9237 \\
+\textbf{GBR (Eng.)} & \textbf{4.78&plusmn;0.38} & \textbf{2.8181} & \textbf{4.2508} & \textbf{0.9299} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/a2_pred_actual_residuals.png}
+\caption{Figure 2: Predicted vs. actual (left), GBR residuals (middle), and feature importances (right).}
+\end{figure}
+
+\subsection*{6.2 Analysis}
+\textbf{Why Linear Baseline Under-Performs:} Linear Regression on raw features reaches only \textit{R}<sup>2</sup> = 0.6276 (RMSE 9.7965 MPa) because it violates the \textit{linearity} assumption: hydration strength grows rapidly during days 1–28 and plateaus thereafter, and depends on the non-linear water-to-cement ratio (Abrams' law, \textit{r} = &minus;0.2896 for raw water alone vs. \textit{r} = +0.4978 for cement).
+
+\textbf{Impact of Engineered Features:} Adding <code>log(age)</code> and <code>water/cement</code> helped \textit{every} model, with dramatic gains for linear/parametric models (Linear RMSE 9.80&rarr;6.56 MPa, \textit{R}<sup>2</sup> +0.205; Poly+Ridge 7.09&rarr;5.78 MPa; MLP 5.74&rarr;5.31 MPa) and a smaller gain for Gradient Boosting (4.44&rarr;4.25 MPa), since decision trees already approximate monotonic transforms via splits but benefit from the explicit diagonal <code>water/cement</code> boundary.
+
+\textbf{Error Analysis &amp; Engineering Insights:} Test errors are largest in the 8–28 day band (\textit{n}=91, MAE=3.256, RMSE=5.072 MPa; max error 19.91 MPa on 28-day mixes) and 1–7 day young mixes (\textit{n}=56, MAE=2.755, RMSE=3.927 MPa, e.g., 7-day sample off by 13.25 MPa), while &gt;28 day mixes have MAE &le; 2.31 MPa. Feature importance (Fig. 2 right) confirms that <code>log\_age</code>, <code>Cement</code>, and <code>water\_cement\_ratio</code> dominate strength prediction, guiding mix engineers to minimise water/cement ratio for target early strength. Limitation: 25 duplicate rows exist.
+
+\section*{7. Conclusion}
+Gradient Boosting with engineered <code>water/cement</code> and <code>log(age)</code> features reached 4.25 MPa RMSE (\textit{R}<sup>2</sup> = 0.9299), outperforming raw linear regression by 56.6\%. Raw linear models struggled with hydration saturation curves. Next, we would group-split by unique mix design.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity coding assistant) for Jupyter notebook boilerplate, scikit-learn pipeline structuring, plotting scripts, and LaTeX/PDF report formatting. I verified this content by executing every notebook cell top-to-bottom on Python 3.13, inspecting all printed metrics and figures, and cross-checking every table entry against the saved notebook outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\section*{References}
+\begin{enumerate}
+\item [1] I.-C. Yeh, "Modeling of strength of high-performance concrete using artificial neural networks," \textit{Cement and Concrete Research}, vol. 28, no. 12, pp. 1797–1808, 1998. UCI ID 165.
+\item [2] F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825–2830, 2011.
+\end{enumerate}
+\end{document}
