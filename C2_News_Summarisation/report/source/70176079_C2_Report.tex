@@ -1,0 +1,109 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times,graphicx,booktabs,amsmath,amssymb,hyperref}
+\begin{document}
+\twocolumn[
+\begin{center}
+{\footnotesize THE UNIVERSITY OF LAHORE $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[2pt]
+{\Large\textbf{Task C2: Abstractive Summarisation of BBC News Articles (XSum)}}\\[3pt]
+{\small Usama Zafar $|$ Roll No. 70176079 $|$ Section A}\\
+{\footnotesize Repository: \url{https://github.com/Usamzafar328/AI101-ML-Assignment-70176079} $|$ Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\hrule\vspace{4pt}
+]
+
+\section*{1. Introduction}
+Extreme abstractive summarisation compresses a full news article into a single headline-like sentence that synthesises information across the entire text rather than copying the opening sentence. Across 20k/1k/1k XSum subsets, we compared an extractive Lead-1 baseline, a from-scratch BiGRU+Luong attention model trained on 19,996 articles, and a fine-tuned <code>t5-small</code> model using beam search with <code>no\_repeat\_ngram\_size=3</code>. Fine-tuned <code>t5-small</code> reached 27.14 ROUGE-1, 6.38 ROUGE-2, and 20.51 ROUGE-L—beating Lead-1 by +10.27 ROUGE-1 and eliminating BiGRU phrase repetition.
+
+\section*{2. Problem Statement}
+Given a BBC news article \textbf{x} = (\textit{x}<sub>1</sub>, ..., \textit{x<sub>S</sub>}), generate a concise one-sentence summary \textbf{y} = (\textit{y}<sub>1</sub>, ..., \textit{y<sub>T</sub>}), evaluated by \textbf{ROUGE-1, ROUGE-2, and ROUGE-L (F1)} on 1,000 test articles. XSum is highly abstractive (82.87\% novel summary bigrams, 18.99x mean compression), penalising extractive copying and inviting factual hallucinations under truncation and limited CPU compute.
+
+\section*{3. Dataset Used}
+We use the XSum dataset (Narayan et al., 2018; <code>EdinburghNLP/xsum</code>, MIT/research use) [1], comprising 204,045 train, 11,332 validation, and 11,334 test BBC articles. Using <code>SEED=42</code>, we sampled 20,000 train, 1,000 validation, and 1,000 test articles; filtering empty strings removed 4 training rows (leaving 19,996 / 1,000 / 1,000). Reference summaries average 21.1 words (p95=30) versus 375.1 words (p95=934) for articles.
+
+\section*{4. Dataset Statistics}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 1: Dataset statistics for XSum BBC News (C2).}
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (train / val / test) & 19,996 (4 empty removed) / 1,000 / 1,000 \\
+Article length (mean / med / p95) & 375.1 / 295.0 / 934.0 words \\
+Summary length (mean / med / p95) & 21.1 / 21.0 / 30.0 words \\
+Compression ratio (mean / med) & 18.99x / 14.15x \\
+Novel summary bigrams & 82.87\% (not found in article) \\
+BPE / T5 vocabulary & 8,000 SentencePiece BPE / 32,128 T5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/c2_eda.png}
+\caption{Figure 1: Article length vs. 400-token cutoff (left), summary length (middle), and novel bigrams (right).}
+\end{figure}
+
+\section*{5. Methodology}
+\subsection*{5.1 Learning Setting}
+Supervised seq2seq summarisation comparing (i) Lead-1 (extractive first sentence), (ii) Model 1: BiGRU encoder–decoder with Luong attention (emb=96, enc\_hid=64x2, dec\_hid=128, 8k SentencePiece BPE, src&le;400, tgt&le;40), and (iii) Model 2: fine-tuned <code>t5-small</code> with beam search (\textit{k}=2, <code>no\_repeat\_ngram\_size=3</code>).
+\subsection*{5.2 Data Split Approach}
+Subsets are drawn strictly from official splits (<code>SEED=42</code>); BPE fits on training text only. Model 1 trained on 8-core CPU (no GPU) for 4 epochs (batch=128, AdamW lr=2e-3, val loss 5.99&rarr;4.94, active ~10–15 min/epoch). Due to CPU-only constraints, <code>t5-small</code> was fine-tuned for 2 epochs (AdamW lr=3e-4, batch=16, src&le;128) on a seeded 1,000-article CPU subset (1,143s) and evaluated on all 1,000 test articles (425.9s).
+\subsection*{5.3 Parameter Settings}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 2: Model settings and training summary (C2).}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Config / Hardware (8-core CPU)} & \textbf{Loss / Time} \\
+\midrule
+Lead-1 & First-sentence regex extractor & 0s (no training) \\
+M1 (BiGRU+Attn) & BPE 8k, src=400, tgt=40, 4 ep, lr=2e-3 & Val 4.9351 (~8563s wall*) \\
+M2 (t5-small) & 2 ep (1k CPU sub), src=128, beam=2, ngrp=3 & Val 3.0068 (1143.2s) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{6. Results and Analysis}
+\subsection*{6.1 Results}
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Table 3: Test-set ROUGE F1 (\%), length, and repetition across 1,000 XSum articles.}
+\begin{tabular}{llllll}
+\toprule
+\textbf{Model} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{Len} & \textbf{Rep3\%} \\
+\midrule
+Lead-1 (Baseline) & 16.87 & 1.68 & 12.45 & 21.20 & - \\
+Model 1 (BiGRU+Attn) & 15.60 & 2.54 & 13.15 & 22.67 & 50.0\% \\
+\textbf{Model 2 (t5-small)} & \textbf{27.14} & \textbf{6.38} & \textbf{20.51} & 18.56 & \textbf{0.1\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/c2_loss_and_rouge.png}
+\caption{Figure 2: Train/val loss curves (left) and test ROUGE-1/2/L F1 scores (right).}
+\end{figure}
+
+\subsection*{6.2 Analysis}
+\textbf{Why Lead-1 Fails on XSum:} Unlike CNN/DailyMail, XSum summaries are single-sentence BBC sub-editors' abstracts with 82.87\% novel bigrams, so Lead-1 scores only 16.87 ROUGE-1 and 1.68 ROUGE-2. Model 1 improves ROUGE-2 (2.54) and ROUGE-L (13.15), while fine-tuned <code>t5-small</code> achieves 27.14 / 6.38 / 20.51 (+10.27 ROUGE-1 over Lead-1).
+
+\textbf{Truncation, Repetition &amp; Example Comparison:} Truncating articles to 400 tokens (or 128 for T5) loses key details in the 5\% of articles exceeding 934 words. Without n-gram blocking, \textbf{50.0\%} of Model 1 greedy outputs contain repeated trigrams (e.g., Ex#2: \textit{"a new contract with a new contract"}; Ex#4: \textit{"a man who was found dead in a court..."}), whereas T5's <code>no\_repeat\_ngram\_size=3</code> cuts repetition to \textbf{0.1\%} (Ex#4 T5 accurately captures \textit{"Rajab has been released from prison..."}).
+
+\textbf{Hallucination Audit (20 T5 Summaries):} Reading the first 20 Model 2 test summaries against their articles reveals \textbf{16/20 (80\%)} contain unsupported facts (only #3, #4, #19, #20 are faithful): swapped entities (#11 calls victim Paula Palmer \textit{"a woman who stole jewellery"}; #12 invents \textit{"Mohamed Dyke"}), wrong locations (#8 London vs. Isle of Wight; #18 Madrid vs. Santiago), and reversed outcomes (#15 says Australia won instead of lost). Limitation: CPU-only 1k T5 subset (*wall clock included system sleep).
+
+\section*{7. Conclusion}
+Fine-tuned <code>t5-small</code> with <code>no\_repeat\_ngram\_size=3</code> reached 27.14 ROUGE-1 and cut trigram repetition from 50.0\% (BiGRU) to 0.1\%. However, 16/20 sampled T5 summaries still exhibited factual hallucinations due to XSum's extreme abstractiveness and 128-token CPU truncation. Next, we would fine-tune on all 20k articles at 512 tokens with GPU and apply factual consistency reranking.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity coding assistant) for PyTorch BiGRU/T5 boilerplate, SentencePiece/ROUGE evaluation setup, plotting scripts, and LaTeX/PDF report formatting. I verified this content by executing every notebook cell top-to-bottom on Python 3.13, inspecting all printed ROUGE scores, generated summaries, and figures, and cross-checking every table entry against saved notebook outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\section*{References}
+\begin{enumerate}
+\item [1] S. Narayan, S. B. Cohen, and M. Lapata, "Don't give me the details, just the summary! Topic-aware convolutional neural networks for extreme summarization," \textit{Proc. EMNLP}, pp. 1797–1807, 2018.
+\item [2] C. Raffel et al., "Exploring the limits of transfer learning with a unified text-to-text transformer," \textit{JMLR}, vol. 21, pp. 1–67, 2020.
+\end{enumerate}
+\end{document}
